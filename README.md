@@ -199,8 +199,8 @@ Map experiment.
 - [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 - [tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
   
-- [Python heapq](https://docs.python.org/3/library/heapq.html) inform the planned route search.
-- [ChatGPT](https://chatgpt.com/) assistance is described in Section 9.
+- [Python heapq](https://docs.python.org/3/library/heapq.html) Python’s heapq inform the planned route search.
+- [ChatGPT](https://chatgpt.com/) ChatGPT assistance is described in Section 9.
 
 This independent academic project is unaffiliated with the MTA. Third-party resources retain their respective licenses and terms.
 
