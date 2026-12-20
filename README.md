@@ -1,156 +1,209 @@
 # NYC Subway Network Analysis
 
-**Tatiana Jara · CIS 277 · Data Structures and Algorithms**
+**Tatiana Jara · CIS 277 · Data Structures and Algorithms · Pathway B — Original Project**
+
+[Open the interactive dashboard](https://tatiana-jara.github.io/NYC-Subway-Network-Analysis/) · [Follow the walkthrough](docs/DEMO.md) · [Inspect the graph](GRAPH_CHECKS.md)
 
 ## 1. Project Overview and Chosen Pathway
 
-**Pathway B — Original Project**
+When did the most subway trips start in November 2026? The busiest hour across the month was **8:00–8:59 a.m. New York time**, with **13,333 trips** assigned to that hour by their earliest recorded departure.
 
-I chose the New York City subway to explore two questions. How does recorded train service vary by route, time and station? How much of a route’s estimated travel time comes from riding trains and how much comes from transfers?
+I built a dashboard for transit analysts to compare recorded service by route, date, hour and stop. I also used the November 17 schedule to investigate how travel and transfers connect the network.
 
-The Python dashboard covers November 1–30, 2026. Its hourly and weekday views count 224,865 eligible trips, each assigned to its earliest recorded departure. The stop view counts 6,033,768 departures because a single trip can serve many stops. These figures describe train service. Measuring passenger demand requires separate ridership data.
+| Question | Data | Result |
+|---|---|---|
+| How many eligible trips were recorded? | November 1–30 | 224,865 trips across 30 routes |
+| How often did trains depart from stops? | November 1–30 | 6,033,768 recorded departures |
+| How connected was the scheduled network? | November 17 pilot | 2,021 vertices, 13,858 directed edges and 3 weakly connected components |
 
-The planned route search will use a fixed graph from the November 17 SQL pilot. Changing the dashboard dates leaves the graph weights unchanged.
+One trip can generate many stop departures. Neither measure counts passengers. Dashboard filters affect the historical analysis only. The scheduled graph stays fixed.
 
 ## 2. Initial Plan and Success Criteria
 
-**Routing plan documented December 20, 2026**
+I began working locally before creating this repository. The timeline summarizes saved work. I documented the next routing phase on December 20, 2026, after building the dashboard and SQL graph.
 
-### 2.1 Problem Statement
+| Date in 2026 | Milestone |
+|---|---|
+| October 2 and 17 | Explored public transportation data and identified relationships between trips and stops. |
+| November 18 | Selected NYC Subway and saved historical records for November 17. |
+| December 10–18 | Analyzed travel times and departure intervals in PostgreSQL, then built and checked a directed graph. |
+| December 19–20 | Validated the monthly totals, tested the dashboard and opened the coordinate map locally after street tile requests failed. |
 
-A station can serve several routes and directions. Representing it as a single point can hide the cost of changing trains. The SQL graph preserves each stop and route combination as a separate vertex. Directed edges represent travel and transfers, with weights in seconds.
+**Working prototype.** An analyst should be able to switch between hourly and weekday views without changing the trip total, reconcile mapped and unmapped departures, and check that every graph edge has valid endpoints and a nonnegative weight. Section 6 records the checks.
 
-### 2.2 Intended Users
+**Planned route search.** I plan to load the exported graph into Python, implement Dijkstra’s algorithm and reconstruct the path from predecessor links. The following are expected outcomes for future tests.
 
-Transit analysts can filter the dashboard by date, weekday and hour to compare service patterns. The route planner will let them select an origin and destination, inspect the stops and transfers along the path, and check how the individual costs add up. The estimate will exclude any waiting time absent from the graph weights.
+<details>
+<summary>Routing acceptance criteria — implementation pending</summary>
 
-### 2.3 Project Development Timeline
+| Input | Expected result |
+|---|---|
+| `101S_1` to `104S_1` | Travel through 238 St to 231 St in 180 seconds using two 90-second edges. |
+| A → C costs 10, A → B costs 2, B → C costs 3 | Choose A → B → C for 5 seconds. |
+| Reduce the direct cost to 4 | Choose A → C for 4 seconds. |
+| Same valid origin and destination | Return that vertex with cost 0. |
+| Unknown destination | Identify the invalid vertex. |
+| Negative edge weight | Reject the graph before searching. |
+| Disconnected vertices | Report that no path exists. |
+| A ↔ B costs 0 and B → C costs 5 | Finish with A → B → C for 5 seconds. |
 
-I began working locally before creating this repository. The dates below summarize earlier discussions and saved work. The remaining implementation plan follows the timeline.
-
-| Date in 2026 | Documented progress | Evidence or decision |
-|---|---|---|
-| October 2 | Explored a transportation analysis project. | Identified the need for a public dataset with trip and stop records. |
-| October 17 | Reviewed trip IDs, stop IDs, arrivals and departures. | Considered how to organize trips and stops in a relational database. |
-| November 18 | Selected NYC Subway and saved the first documented pair of historical CSV files. | Both files cover service on November 17. |
-| December 10 | Analyzed trip duration in PostgreSQL. | The pilot export contains 8,662 rows. |
-| December 12 | Examined intervals between station departures and prepared the graph representation. | SQL exports included station-level headways and graph vertices. |
-| December 19 | Validated the November files and tested interactive tables. | The hourly and weekday tables produced the same monthly totals for all 30 routes. |
-| December 20 | Investigated the blocked street map layer and reviewed the graph inputs. | Prepared an offline map using station coordinates and optional GTFS paths. Local verification is pending. The graph contains 2,021 vertices and 13,858 directed edges. |
-
-### 2.4 Development Milestones
-
-1. **Load the SQL graph into Python.** Validate vertex IDs, edge endpoints and nonnegative weights. Store outgoing edges in a dictionary of adjacency lists. Include vertices with no outgoing edges.
-2. **Implement Dijkstra’s algorithm.** Use Python’s `heapq` for the minimum priority queue. Write the logic to update distances, skip outdated entries, track predecessors and reconstruct the path. Update a predecessor only when the new cost is strictly lower. The pilot includes 1,910 zero-cost transfer edges. Strict improvement prevents repeated updates around equal-cost cycles such as the two-way transfer at 72 St.
-3. **Test and document the route search.** Run the sample cases and verify the pilot route. Record actual results and pass or fail outcomes. Explain time and space costs, compare the adjacency list with an adjacency matrix and prepare a reproducible walkthrough.
-
-### 2.5 Success Criteria
-
-These are expected outcomes for the planned implementation. All edge weights are in seconds.
-
-| Test | Input | Expected outcome |
-|---|---|---|
-| Pilot route | `101S_1` to `104S_1` | From Van Cortlandt Park–242 St through 238 St to 231 St. Two 90-second edges total 180 seconds. |
-| Lower-cost path | A → C costs 10, A → B costs 2, B → C costs 3 | A → B → C costs 5. |
-| Same origin and destination | A → A for a valid vertex | Return A with a cost of 0. |
-| Unknown destination | A valid origin and an unknown vertex | Identify the invalid destination. |
-| Invalid weight | An edge with a weight of −1 | Reject the graph before searching. |
-| Disconnected vertices | Two valid vertices with no connecting path | Report that the destination is unreachable. |
-| Changed input | Reduce A → C from 10 to 4 in the lower-cost case | Choose A → C for 4 seconds. |
-| Zero-cost cycle | A → B and B → A cost 0, B → C costs 5 | Finish with A → B → C for 5 seconds. |
+</details>
 
 ## 3. Data Structures, Algorithms, and Design Decisions
 
-## 3. Data Structures, Algorithms, and Design Decisions
+### 3.1 Relational database design
 
-### 3.1 Database and Data Organization
+I applied concepts from my Database for Applications course in Oracle to [nine PostgreSQL tables](SQL/01_Database_Schema.sql). Two store historical records and seven store scheduled GTFS data. Keeping them separate lets me investigate missing matches. For example, 28 historical trips used route ID `SS`, which was absent from the static route table.
 
-### 3.2 Python Data Structures
+### 3.2 Python and dashboard data structures
 
-### 3.3 Directed and Weighted Graph
+In [notebook 02G](Notebooks/02G_Subway_Full_Dashboard.ipynb), pandas groups departure times by trip ID. I exclude ambiguous trip IDs within each daily trip file and use the earliest recorded departure for each eligible trip. The stop view counts records with a departure time and stop ID independently of that join.
 
-### 3.4 Algorithms and Design Decisions
+The notebook exports grouped counts to HTML. In [index.html](index.html), the JavaScript function `draw()` scans these counts. A map associates each route or stop with an array containing its total and one count per displayed column. Changing **Rows** limits the table after aggregation, so the charts and totals still describe the full selection.
+
+### 3.3 Directed and weighted graph
+
+A station may serve several routes. Combining them into one vertex would hide the cost of a transfer. [Query 40](SQL/05_Graph_Construction/40_Graph_Vertex_Generation.sql) pairs a directional stop ID with a route ID. For example, `123N_1` and `123N_2` represent different routes at 72 St.
+
+[Query 48](SQL/05_Graph_Construction/48_Graph_Construction.sql) uses `LEAD()` to pair consecutive stops within each scheduled trip. A travel edge stores the mean time from departure to the next arrival. A transfer edge uses the minimum nonnegative time from an eligible type 2 transfer rule. Both weights are in seconds.
+
+### 3.4 Recursive connectivity analysis
+
+[Query 49](SQL/06_Graph_Validation/49_Weak_Components.sql) adds reverse edges for this analysis only. It starts each vertex at itself, follows neighboring edges recursively and uses `UNION` to discard previously seen pairs. When no new pairs remain, the smallest reachable ID labels each component.
+
+The largest component contains 1,979 vertices. Two components of 21 vertices each belong to route SI. This answers which vertices are connected when direction is ignored. A passenger’s journey must still respect directed edges.
 
 ## 4. My Contribution
 
+I developed this project independently, combining my background in transportation engineering with the database management, programming, and data structures concepts I have learned during my Computer Science studies.
+
+### 4.1 Project Definition and Research
+
+- Selected the NYC subway as the subject of analysis.
+- Defined the operational and analytical objectives.
+- Identified and collected historical transit records and static GTFS datasets.
+- Established the initial scope and long-term research objectives.
+
+### 4.2 Database Design and SQL Analysis
+
+- Applied relational database concepts learned in my Oracle database course to PostgreSQL.
+- Designed and organized nine relational tables.
+- Established primary keys, foreign keys, and integrity constraints.
+- Developed, executed, and reviewed SQL analyses related to trip duration, service frequency, headways, station activity, and network connectivity.
+- Investigated inconsistencies between historical and scheduled data.
+
+[SQL Implementation](SQL/README.md)
+
+### 4.3 Python Data Processing and Visualization
+
+- Organized and processed historical records covering November 2026.
+- Investigated duplicate identifiers, missing values, timestamp inconsistencies, and unmatched station records.
+- Developed interactive tables, charts, and dashboard filters.
+- Integrated geographic coordinates and scheduled network paths.
+- Adopted an offline mapping alternative after encountering restrictions with the original street map provider.
+- Tested and published the interactive dashboard using GitHub Pages.
+
+[Python Notebooks](Notebooks/README.md)
+
+### 4.4 Graph Design and Algorithmic Analysis
+
+- Defined the representation of subway stops and routes as vertices.
+- Established directed travel and transfer edges.
+- Selected scheduled travel times and minimum transfer times as edge weights.
+- Applied recursive SQL queries to investigate network connectivity.
+- Evaluated graph density, vertex degrees, and edge consistency.
+- Identified zero-weight transfers and considered their implications for future shortest-path implementation.
+
+[Graph Validation](GRAPH_CHECKS.md)
+
+### 4.5 Testing and Project Management
+
+- Reviewed analytical results and investigated unexpected behavior.
+- Compared dashboard totals across different filtering configurations.
+- Verified the geographic representation of stations.
+- Organized the GitHub repository and documented development milestones.
+- Established future development priorities based on the project's findings and limitations.
+
+I was responsible for the project's direction, analytical decisions, integration, and interpretation of results. I used ChatGPT throughout the development process, as described in Section 9.
+
 ## 5. Setup and Run Instructions
+
+**Quick start.** Open the dashboard link above or download the repository, extract it and open `index.html` in a browser with JavaScript enabled. The November aggregates and station coordinates are embedded. No database, credentials or Python installation are needed to explore them.
+
+**Rebuild the dashboard.** With Python 3.13 in a virtual environment, run the following from the repository root.
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Follow the [notebook input instructions](Notebooks/README.md), select the environment as the Jupyter kernel and run all cells in 02G. The final cell writes the dashboard to `WEB/`. Rebuilding November requires the 30 daily CSV pairs and GTFS stops. Route shapes are optional.
+
+**Inspect the graph.** Open the [vertex CSV](RESULTS/40.%20Graph%20Vertex%20Generation.csv) and [edge CSV](RESULTS/48.%20Graph%20Construction.csv). To regenerate them from the source feed, follow the [PostgreSQL instructions](SQL/README.md). The raw feeds are separate.
 
 ## 6. Tests and Results
 
+For each dashboard test, press **Reset** first. Use the full month unless the test specifies a different range.
+
+| Case and input | Expected | Observed | Result |
+|---|---|---|---|
+| Main workflow — Trips by route | November total across all 30 routes | 224,865 trips, 30 routes | Pass |
+| Change Columns to Weekday | Same total as Hour | 224,865 | Pass |
+| Set Rows to Top 10 | 10 visible rows, unchanged total | 10 of 30, 224,865 trips | Pass |
+| Set both hour limits to 08:00 | Only the peak hour contributes | 13,333 trips | Pass |
+| Set From to Nov 30 and To to Nov 1 | Empty selection with guidance | “No matches” message | Pass |
+| Press Reset after the reversed range | Restore all dates and routes | 224,865 trips, 30 routes | Pass |
+| Select Departures by stop | Mapped plus unmatched equals 6,033,768 | 5,995,064 + 38,704 = 6,033,768 | Pass |
+
+I investigated the difference between the map and the table by checking coordinate matches. The map covers 496 stations. The 38,704 departures without matching coordinates explain the entire difference.
+
+[Graph checks](GRAPH_CHECKS.md) found no unknown endpoints or negative weights. The [SQL verification table](SQL/VERIFICATION.md) covers 53 results. Of these, 45 matched saved CSV values and eight were checked against the inventory for row counts and column names.
+
 ## 7. Demonstration
+
+[View the annotated screenshots and run transcript](docs/DEMO.md). Start with the morning peak, narrow the hour range and switch to station departures. The final step follows two travel edges in the exported graph.
 
 ## 8. Complexity, Tradeoffs, and Limitations
 
+For the dashboard table, let **N** be the grouped records scanned, **K** the matching routes or stops and **C** the displayed time columns. Assuming average constant-time map access, scanning and initializing the count arrays costs **O(N + KC)** time and **O(KC)** extra space. Sorting the groups adds **O(K log K)** time. This estimate excludes chart rendering and the embedded input.
+
+The SQL connectivity query can retain **O(V²)** reachable pairs for **V** vertices. A traversal with adjacency lists and a visited set could identify components in **O(V + E)** time for **E** edges. The pilot uses about 0.34% of possible directed pairs, making adjacency lists a practical choice for the planned route search.
+
+Transfer weights include 1,910 zero-cost edges. They do not guarantee instant transfers. The planned search will update predecessors only for strictly lower costs to avoid equal-cost cycles. Estimates will omit waiting time absent from the weights.
+
 ## 9. AI Use and Reflection
 
-I used ChatGPT as a learning and development support tool throughout this project. It helped me develop and debug portions of the Python code, interpret data validation results, and improve the technical documentation.
+I used ChatGPT to draft and debug parts of the SQL, Python and dashboard code, organize recovered scripts, test results and revise documentation. The [SQL recovery notes](SQL/README.md#query-history-and-source-recovery) identify reconstructed queries and fragments.
 
-For example, ChatGPT helped me understand how adjacency lists represent subway connections, how a priority queue supports Dijkstra’s algorithm, and how to investigate timestamp inconsistencies in historical transit data.
+After the initial street map returned HTTP 403 errors, I switched to a coordinate map with optional GTFS paths. I ran the November notebook and compared the trip and departure totals with the dashboard. ChatGPT also helped run the SQL comparisons and dashboard logic checks documented here.
 
-I selected the project topic, defined the analytical objectives, collected the datasets, executed the code, reviewed the results, and made decisions about the project's direction and future development.
+ChatGPT also helped me identify and remove personal file paths associated with my OneDrive environment, replacing them with relative paths to improve portability, protect personal information, and facilitate project reproducibility on other computers.
+
+Additionally, ChatGPT assisted me in developing a standalone HTML version of the interactive dashboard and configuring its deployment through GitHub Pages. This allowed users to explore the analytical results, interactive charts, filters, and geographic visualizations directly through a web browser without installing Python, configuring PostgreSQL, or accessing my personal files.
+
+I learned why a station can require several vertices and why connectivity alone cannot establish a valid journey. I still need practice implementing priority queues and testing path reconstruction with zero-cost transfers. I also developed a better understanding of data portability, reproducibility, and interactive web visualization.
 
 ## 10. Sources and Credits
 
-### 10.1 Data Sources
+- [Subway Data NYC](https://subwaydata.nyc/) supplied historical trip and stop records.
+- [MTA Developer Resources](https://www.mta.info/developers) supplied the subway schedule and coordinates.
+- [GTFS Schedule Reference](https://gtfs.org/documentation/schedule/reference/) 
 
-- [Subway Data NYC](https://subwaydata.nyc/)  
-  Historical NYC subway trip and stop-time records used for the November 2026 operational analysis.
+I used the to interpret the fields to support the analysis. 
+- [PostgreSQL](https://www.postgresql.org/)
+- [Python](https://www.python.org/)
+- [pandas](https://pandas.pydata.org/)
+- [Jupyter](https://jupyter.org/) 
+- [listed dependencies](requirements.txt)
 
-- [Metropolitan Transportation Authority (MTA) – Developer Resources](https://www.mta.info/developers)  
-  Static GTFS datasets containing routes, stations, schedules, transfers, geographic coordinates, and service calendars.
+Map experiment.
+- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+- [tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
+  
+- [Python heapq](https://docs.python.org/3/library/heapq.html) inform the planned route search.
+- [ChatGPT](https://chatgpt.com/) assistance is described in Section 9.
 
-- [GTFS Schedule Reference](https://gtfs.org/documentation/schedule/reference/)  
-  Technical reference for understanding transit data structures, field definitions, relationships, and scheduling conventions.
-
-### 10.2 Programming Languages and Database Technologies
-
-- [Python](https://www.python.org/) – Data processing, validation, analysis, and visualization.
-- [PostgreSQL](https://www.postgresql.org/) – Relational database management, SQL analysis, and graph construction.
-
-### 10.3 Python Libraries and Data Technologies
-
-- [Pandas](https://pandas.pydata.org/) – Data manipulation, validation, aggregation, and pivot tables.
-- [Matplotlib](https://matplotlib.org/) – Statistical charts and data visualization.
-- [ipywidgets](https://ipywidgets.readthedocs.io/) – Interactive dashboard controls and filters.
-- [Folium](https://python-visualization.github.io/folium/) – Initial interactive geographic visualization.
-- [Apache Arrow and PyArrow](https://arrow.apache.org/docs/python/) – Data serialization and compression testing.
-- [Apache Parquet](https://parquet.apache.org/) – Columnar storage and compression performance evaluation.
-
-### 10.4 Data Structures and Algorithm References
-
-- Dijkstra, E. W. (1959). A note on two problems in connexion with graphs. *Numerische Mathematik, 1*, 269–271.  
-  https://doi.org/10.1007/BF01386390
-
-- [Python heapq – Heap Queue Algorithm](https://docs.python.org/3/library/heapq.html)  
-  Reference for the priority queue planned for the shortest-path implementation.
-
-### 10.5 Geographic and Mapping Resources
-
-- [OpenStreetMap Contributors](https://www.openstreetmap.org/copyright)
-- [OpenStreetMap Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/)
-  Street map imagery requested during the initial mapping experiments. Access restrictions led to the development of an offline alternative using GTFS coordinates and route shapes.
-
-### 10.6 Development Environment
-
-- [Visual Studio Code](https://code.visualstudio.com/)
-- [Jupyter Notebook](https://jupyter.org/)
-- [GitHub](https://github.com/)
-
-### 10.7 AI-Assisted Development
-
-- [OpenAI – ChatGPT](https://chatgpt.com/)  
-  Details about AI assistance, personal contributions, and reflection are documented in Section 9.
-
-### 10.8 Data Ownership and Attribution
-
-All external datasets, libraries, and third-party resources remain subject to their respective licenses and terms of use.
-
-This independent academic project was developed for educational and research purposes. It is not affiliated with or endorsed by the Metropolitan Transportation Authority.
+This independent academic project is unaffiliated with the MTA. Third-party resources retain their respective licenses and terms.
 
 ## 11. Future Enhancements
 
-My long-term goal is to develop an interactive transportation analysis platform integrating historical service data, geographic visualization, passenger demand, operational performance and route optimization.
-
-Future development will depend on data availability, accessibility, quality and technical feasibility.
-
-[View the Project Roadmap](ROADMAP.md)
+The [project roadmap](ROADMAP.md) describes plans for route search, street mapping and longer-term analysis. Ridership and revenue studies depend on access to suitable data.
