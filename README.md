@@ -200,7 +200,7 @@ I learned why a station can require several vertices and why connectivity alone 
 - [tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
 
 
-- [Python heapq](https://docs.python.org/3/library/heapq.html) inform the planned route search.
+- [Python heapq](https://docs.python.org/3/library/heapq.html) informs the planned route search.
 - [ChatGPT](https://chatgpt.com/) assistance is described in Section 9.
 
 This independent academic project is unaffiliated with the MTA. Third-party resources retain their respective licenses and terms.
